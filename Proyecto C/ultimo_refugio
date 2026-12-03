@@ -1,0 +1,218 @@
+import pygame
+import random
+import math
+
+pygame.init()
+
+# Ventana
+ANCHO, ALTO = 900, 600
+pantalla = pygame.display.set_mode((ANCHO, ALTO))
+pygame.display.set_caption("TWD: Ultimo Refugio - Navarro")
+
+reloj = pygame.time.Clock()
+fuente = pygame.font.SysFont("Arial", 25)
+titulo = pygame.font.SysFont("Arial", 42, bold=True)
+
+# Colores
+NEGRO = (20, 20, 25)
+GRIS = (75, 78, 80)
+GRIS_OSCURO = (45, 47, 50)
+VERDE = (65, 130, 65)
+ROJO = (190, 45, 45)
+BLANCO = (240, 240, 240)
+AMARILLO = (255, 210, 50)
+AZUL = (50, 110, 180)
+MARRON = (120, 80, 50)
+
+# Personaje
+jugador = pygame.Rect(80, 500, 30, 30)
+velocidad = 4
+vidas = 3
+suministros = 0
+
+# Refugio: hay que llegar con 5 suministros
+refugio = pygame.Rect(760, 45, 100, 80)
+
+# Zombis
+zombis = []
+
+for i in range(6):
+    x = random.randint(250, 700)
+    y = random.randint(100, 450)
+    zombis.append(pygame.Rect(x, y, 30, 30))
+
+# Recursos para recoger
+recursos = []
+
+for i in range(8):
+    x = random.randint(50, 820)
+    y = random.randint(100, 530)
+    recursos.append(pygame.Rect(x, y, 20, 20))
+
+estado = "jugando"
+
+
+def dibujar_texto(texto, x, y, color=BLANCO):
+    imagen = fuente.render(texto, True, color)
+    pantalla.blit(imagen, (x, y))
+
+
+while estado == "jugando":
+    reloj.tick(60)
+
+    for evento in pygame.event.get():
+        if evento.type == pygame.QUIT:
+            estado = "salir"
+
+    teclas = pygame.key.get_pressed()
+
+    # Movimiento del jugador
+    if teclas[pygame.K_LEFT] or teclas[pygame.K_a]:
+        jugador.x -= velocidad
+    if teclas[pygame.K_RIGHT] or teclas[pygame.K_d]:
+        jugador.x += velocidad
+    if teclas[pygame.K_UP] or teclas[pygame.K_w]:
+        jugador.y -= velocidad
+    if teclas[pygame.K_DOWN] or teclas[pygame.K_s]:
+        jugador.y += velocidad
+
+    jugador.clamp_ip(pantalla.get_rect())
+
+    # Los zombis persiguen al jugador
+    for zombi in zombis[:]:
+        dx = jugador.centerx - zombi.centerx
+        dy = jugador.centery - zombi.centery
+        distancia = math.hypot(dx, dy)
+
+        if distancia > 0:
+            zombi.x += round(dx / distancia * 1.3)
+            zombi.y += round(dy / distancia * 1.3)
+
+        # Si un zombi toca al jugador, pierde una vida
+        if jugador.colliderect(zombi):
+            vidas -= 1
+            zombis.remove(zombi)
+
+            # El jugador vuelve a su punto de partida
+            jugador.x = 80
+            jugador.y = 500
+
+            if vidas <= 0:
+                estado = "perdiste"
+
+    # Recoger comida y medicamentos
+    for recurso in recursos[:]:
+        if jugador.colliderect(recurso):
+            recursos.remove(recurso)
+            suministros += 1
+
+    # Llegar al refugio con suficientes recursos
+    if jugador.colliderect(refugio) and suministros >= 5:
+        estado = "ganaste"
+
+    # Dibujar escenario
+    pantalla.fill(GRIS)
+
+    # Calles de la ciudad
+    pygame.draw.rect(
+        pantalla, GRIS_OSCURO, (0, 250, ANCHO, 100)
+    )
+    pygame.draw.rect(
+        pantalla, GRIS_OSCURO, (400, 0, 100, ALTO)
+    )
+
+    # Lineas de la calle
+    for x in range(0, ANCHO, 70):
+        pygame.draw.rect(
+            pantalla, AMARILLO, (x, 296, 35, 4)
+        )
+
+    # Edificios abandonados
+    pygame.draw.rect(pantalla, MARRON, (30, 50, 130, 100))
+    pygame.draw.rect(pantalla, MARRON, (550, 390, 160, 100))
+    pygame.draw.rect(pantalla, GRIS_OSCURO, (200, 390, 110, 100))
+
+    # Ventanas
+    pygame.draw.rect(pantalla, NEGRO, (50, 70, 25, 25))
+    pygame.draw.rect(pantalla, NEGRO, (95, 70, 25, 25))
+    pygame.draw.rect(pantalla, NEGRO, (570, 410, 25, 25))
+    pygame.draw.rect(pantalla, NEGRO, (615, 410, 25, 25))
+
+    # Refugio
+    pygame.draw.rect(pantalla, VERDE, refugio)
+    dibujar_texto("REFUGIO", 765, 15)
+
+    # Recursos
+    for recurso in recursos:
+        pygame.draw.rect(pantalla, AMARILLO, recurso)
+        pygame.draw.rect(
+            pantalla, NEGRO,
+            (recurso.x + 5, recurso.y + 5, 10, 10)
+        )
+
+    # Jugador
+    pygame.draw.rect(pantalla, AZUL, jugador)
+    pygame.draw.rect(
+        pantalla, BLANCO,
+        (jugador.x + 7, jugador.y + 5, 6, 6)
+    )
+
+    # Zombis
+    for zombi in zombis:
+        pygame.draw.rect(pantalla, ROJO, zombi)
+        pygame.draw.circle(
+            pantalla, NEGRO,
+            (zombi.x + 8, zombi.y + 9), 3
+        )
+        pygame.draw.circle(
+            pantalla, NEGRO,
+            (zombi.x + 22, zombi.y + 9), 3
+        )
+
+    # Informacion del juego
+    dibujar_texto(f"Vidas: {vidas}", 20, 15)
+    dibujar_texto(
+        f"Suministros: {suministros}/5", 20, 45
+    )
+    dibujar_texto(
+        "Busca recursos y llega al refugio", 20, 555
+    )
+
+    if suministros < 5:
+        dibujar_texto(
+            "Necesitas 5 suministros para entrar",
+            500, 555
+        )
+
+    pygame.display.flip()
+
+
+# Pantalla final
+if estado != "salir":
+    pantalla.fill(NEGRO)
+
+    if estado == "ganaste":
+        mensaje = "¡SOBREVIVISTE!"
+        detalle = "Llegaste al refugio de Navarro."
+        color = VERDE
+    else:
+        mensaje = "FIN DE LA PARTIDA"
+        detalle = "Los caminantes te atraparon."
+        color = ROJO
+
+    imagen = titulo.render(mensaje, True, color)
+    pantalla.blit(
+        imagen,
+        imagen.get_rect(center=(ANCHO // 2, 240))
+    )
+
+    imagen2 = fuente.render(detalle, True, BLANCO)
+    pantalla.blit(
+        imagen2,
+        imagen2.get_rect(center=(ANCHO // 2, 310))
+    )
+
+    pygame.display.flip()
+    pygame.time.wait(3500)
+
+pygame.quit()
